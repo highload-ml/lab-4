@@ -1,0 +1,13 @@
+dependencies {
+    api 'org.springframework.security:spring-security-oauth2-resource-server'
+    api 'org.springframework.security:spring-security-oauth2-jose'
+    api 'org.springframework.security:spring-security-config'
+    api 'org.springframework:spring-webflux'
+}
+
+// HTTP tests in the applications also exercise this library's real JWT decoders and filter chain.
+def consumers = [':project-service', ':tracking-service', ':registry-service', ':api-gateway'].collect { project(it) }
+jacocoTestReport {
+    dependsOn consumers.collectMany { [it.tasks.named('test'), it.tasks.named('integrationTest')] }
+    executionData(consumers.collect { it.fileTree(it.layout.buildDirectory).include('jacoco/*.exec') })
+}

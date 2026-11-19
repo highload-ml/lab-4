@@ -1,0 +1,18 @@
+spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  application:
+    name: project-service
+
+security:
+  jwt:
+    issuer: ${JWT_ISSUER:highload-ml}
+    public-key: ${JWT_PUBLIC_KEY:file:./secrets/jwt-public.pem}
+    private-key: ${JWT_PRIVATE_KEY:file:./secrets/jwt-private.pem}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: "!bootstrap & !recover-supervisor"
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"

@@ -1,0 +1,13 @@
+databaseChangeLog:
+  - changeSet:
+      id: 007-security
+      author: developer-1
+      changes:
+        - sql:
+            sql: |
+              ALTER TABLE users DROP CONSTRAINT ck_users_role;
+              UPDATE users SET role = 'SUPERVISOR' WHERE role = 'ADMIN';
+              ALTER TABLE users ADD CONSTRAINT ck_users_role CHECK (role IN ('SUPERVISOR', 'ML_ENGINEER', 'REVIEWER'));
+              ALTER TABLE users ADD COLUMN password_reset_required BOOLEAN NOT NULL DEFAULT FALSE;
+              UPDATE users SET password_reset_required = TRUE, password_hash = '!reset-required!'
+                WHERE password_hash NOT LIKE '{bcrypt}$2%';

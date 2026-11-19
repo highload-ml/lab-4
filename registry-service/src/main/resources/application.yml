@@ -1,0 +1,11 @@
+security:
+  jwt:
+    issuer: ${JWT_ISSUER:highload-ml}
+    public-key: ${JWT_PUBLIC_KEY:file:./secrets/jwt-public.pem}
+spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:dev}
+  application:
+    name: registry-service
+  config:
+    import: "configserver:${CONFIG_SERVER_URL:http://localhost:8888}"

@@ -1,0 +1,10 @@
+.gradle
+build
+HELP.md
+.idea
+.DS_Store
+
+.env
+__pycache__/
+
+secrets/

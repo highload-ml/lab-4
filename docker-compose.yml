@@ -1,0 +1,199 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      PROJECT_DB_PASSWORD: ${PROJECT_DB_PASSWORD:?Set PROJECT_DB_PASSWORD in .env}
+      TRACKING_DB_PASSWORD: ${TRACKING_DB_PASSWORD:?Set TRACKING_DB_PASSWORD in .env}
+      REGISTRY_DB_PASSWORD: ${REGISTRY_DB_PASSWORD:?Set REGISTRY_DB_PASSWORD in .env}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./docker/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  discovery-server:
+    build:
+      context: .
+      args:
+        SERVICE: discovery-server
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8761/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  config-server:
+    build:
+      context: .
+      args:
+        SERVICE: config-server
+    environment:
+      CONFIG_REPO: file:/config/
+    volumes:
+      - ./config-repo:/config:ro
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8888/actuator/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  project-service:
+    user: "${APP_UID:-10001}:${APP_GID:-10001}"
+    build:
+      context: .
+      args:
+        SERVICE: project-service
+    environment:
+      JWT_PRIVATE_KEY: file:/run/keys/jwt-private.pem
+      JWT_PUBLIC_KEY: file:/run/keys/jwt-public.pem
+      JWT_ISSUER: ${JWT_ISSUER:-highload-ml}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVER_PORT: 8081
+      DB_HOST: db
+      DB_NAME: project
+      DB_USERNAME: project
+      DB_PASSWORD: ${PROJECT_DB_PASSWORD:?Set PROJECT_DB_PASSWORD in .env}
+    volumes:
+      - ./secrets/jwt-public.pem:/run/keys/jwt-public.pem:ro
+      - ./secrets/jwt-private.pem:/run/keys/jwt-private.pem:ro
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  tracking-service:
+    build:
+      context: .
+      args:
+        SERVICE: tracking-service
+    environment:
+      JWT_PUBLIC_KEY: file:/run/keys/jwt-public.pem
+      JWT_ISSUER: ${JWT_ISSUER:-highload-ml}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVER_PORT: 8082
+      DB_HOST: db
+      DB_NAME: tracking
+      DB_USERNAME: tracking
+      DB_PASSWORD: ${TRACKING_DB_PASSWORD:?Set TRACKING_DB_PASSWORD in .env}
+    volumes:
+      - ./secrets/jwt-public.pem:/run/keys/jwt-public.pem:ro
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  registry-service:
+    build:
+      context: .
+      args:
+        SERVICE: registry-service
+    environment:
+      JWT_PUBLIC_KEY: file:/run/keys/jwt-public.pem
+      JWT_ISSUER: ${JWT_ISSUER:-highload-ml}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVER_PORT: 8083
+      DB_HOST: db
+      DB_NAME: registry
+      DB_USERNAME: registry
+      DB_PASSWORD: ${REGISTRY_DB_PASSWORD:?Set REGISTRY_DB_PASSWORD in .env}
+    volumes:
+      - ./secrets/jwt-public.pem:/run/keys/jwt-public.pem:ro
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  api-gateway:
+    build:
+      context: .
+      args:
+        SERVICE: api-gateway
+    environment:
+      JWT_PUBLIC_KEY: file:/run/keys/jwt-public.pem
+      JWT_ISSUER: ${JWT_ISSUER:-highload-ml}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      SERVER_PORT: 8080
+    ports:
+      - "${GATEWAY_PORT:-8080}:8080"
+    volumes:
+      - ./secrets/jwt-public.pem:/run/keys/jwt-public.pem:ro
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      project-service:
+        condition: service_healthy
+      tracking-service:
+        condition: service_healthy
+      registry-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
+  account-init:
+    profiles: [tools]
+    build:
+      context: .
+      args:
+        SERVICE: project-service
+    environment:
+      SPRING_PROFILES_ACTIVE: ${ACCOUNT_INIT_PROFILE:-bootstrap}
+      SPRING_MAIN_WEB_APPLICATION_TYPE: none
+      SPRING_CLOUD_CONFIG_ENABLED: "false"
+      EUREKA_CLIENT_ENABLED: "false"
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/project
+      SPRING_DATASOURCE_USERNAME: project
+      SPRING_DATASOURCE_PASSWORD: ${PROJECT_DB_PASSWORD:?Set PROJECT_DB_PASSWORD}
+      SPRING_JPA_HIBERNATE_DDL_AUTO: validate
+      SPRING_LIQUIBASE_CHANGE_LOG: classpath:/db/changelog/db.changelog-master.yml
+      BOOTSTRAP_NICKNAME: ${BOOTSTRAP_NICKNAME:-supervisor}
+      BOOTSTRAP_PASSWORD: ${BOOTSTRAP_PASSWORD:-}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

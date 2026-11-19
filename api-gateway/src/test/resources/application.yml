@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: api-gateway
+  config:
+    import: file:../config-repo/api-gateway/application-dev.yml
+  cloud:
+    config:
+      enabled: false
+eureka:
+  client:
+    enabled: false
+
+security:
+  jwt:
+    issuer: highload-ml
+    public-key: classpath:keys/test-public.pem

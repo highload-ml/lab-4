@@ -1,0 +1,89 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      BOOTSTRAP_NICKNAME: ci-supervisor
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v7
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-provider: basic
+
+      - name: Generate ephemeral credentials and signing keys
+        run: |
+          echo "APP_UID=$(id -u)" >> "$GITHUB_ENV"
+          echo "APP_GID=$(id -g)" >> "$GITHUB_ENV"
+          bash scripts/generate-jwt-keys.sh
+          password=$(openssl rand -hex 24)
+          echo "::add-mask::$password"
+          echo "BOOTSTRAP_PASSWORD=$password" >> "$GITHUB_ENV"
+
+      - name: Verify Docker Compose configuration
+        run: docker compose --env-file .env.example config --quiet
+
+      - name: Build and run tests
+        run: ./gradlew clean check jacocoTestReport --no-daemon
+
+      - name: Initialize supervisor offline
+        run: docker compose --env-file .env.example --profile tools run --build --rm account-init
+
+      - name: Build and start microservices
+        run: docker compose --env-file .env.example up --build --wait --wait-timeout 240
+
+      - name: Verify JWT and project API
+        run: python3 scripts/smoke.py
+
+      - name: Verify tracking and registry authorization
+        run: |
+          python3 scripts/tracking-smoke.py
+          python3 scripts/registry-smoke.py
+
+      - name: Collect container logs
+        if: always()
+        run: docker compose --env-file .env.example logs --no-color > compose.log
+
+      - name: Stop microservices
+        if: always()
+        run: docker compose --env-file .env.example down --volumes
+
+      - name: Upload test and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: verification-reports
+          path: |
+            **/build/reports/tests/
+            **/build/reports/jacoco/
+            compose.log
+          if-no-files-found: warn
+          retention-days: 14
