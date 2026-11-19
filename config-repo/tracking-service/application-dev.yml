@@ -3,6 +3,15 @@ server:
   forward-headers-strategy: framework
 # Runtime queries use R2DBC; Liquibase migrations use a separate JDBC connection.
 spring:
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:kafka-1:9092,kafka-2:9092,kafka-3:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        max.block.ms: 2000
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 10000
   r2dbc:
     url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:tracking}
     username: ${DB_USERNAME:tracking}
@@ -13,6 +22,9 @@ spring:
     password: ${DB_PASSWORD}
     change-log: classpath:/db/changelog/db.changelog-master.yml
 app:
+  outbox:
+    enabled: ${RUN_OUTBOX_ENABLED:true}
+    delay: ${RUN_OUTBOX_DELAY:5s}
   pagination:
     max-page-size: ${MAX_PAGE_SIZE:50}
 springdoc:

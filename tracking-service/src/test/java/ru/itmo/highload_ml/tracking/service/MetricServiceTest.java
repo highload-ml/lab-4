@@ -29,7 +29,7 @@ class MetricServiceTest extends ServiceTestSupport {
     MetricService service;
     UUID id = UUID.randomUUID();
     CreateMetricRequest request = new CreateMetricRequest("loss", BigDecimal.ONE, 0L);
-    @BeforeEach void setup() { service = new MetricService(runs, metrics, new MetricMapper(), transactions, runService); lenient().when(runService.requireWrite(id, ACTOR)).thenReturn(Mono.just(run(RunStatus.RUNNING))); }
+    @BeforeEach void setup() { service = new MetricService(runs, metrics, new MetricMapper(), transactions, runService); lenient().when(runService.requireWrite(id, ACTOR)).thenReturn(Mono.just(UUID.randomUUID())); }
     Run run(RunStatus status) { Run run = new Run(UUID.randomUUID(), UUID.randomUUID(), "run"); run.setId(id); run.setStatus(status); return run; }
     @Test void rejectsNonRunningRun() {
         when(runs.findById(id)).thenReturn(Mono.just(run(RunStatus.COMPLETED)));

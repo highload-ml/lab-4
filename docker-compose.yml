@@ -18,6 +18,40 @@ services:
       timeout: 3s
       retries: 20
 
+  file-db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: files
+      POSTGRES_USER: files
+      POSTGRES_PASSWORD: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+    volumes:
+      - file-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U files -d files"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.53
+    command: ["mini", "-dir=/data"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      S3_BUCKET: ${S3_BUCKET:-ml-artifacts}
+    volumes:
+      - seaweed-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsSI --aws-sigv4 aws:amz:us-east-1:s3
+          --user "$${AWS_ACCESS_KEY_ID}:$${AWS_SECRET_ACCESS_KEY}"
+          "http://localhost:8333/$${S3_BUCKET}"
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
   discovery-server:
     build:
       context: .
@@ -93,6 +127,8 @@ services:
       SERVER_PORT: 8082
       DB_HOST: db
       DB_NAME: tracking
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
+      RUN_OUTBOX_ENABLED: ${RUN_OUTBOX_ENABLED:-true}
       DB_USERNAME: tracking
       DB_PASSWORD: ${TRACKING_DB_PASSWORD:?Set TRACKING_DB_PASSWORD in .env}
     volumes:
@@ -142,6 +178,42 @@ services:
       retries: 30
       start_period: 30s
 
+  file-service:
+    build:
+      context: .
+      args:
+        SERVICE: file-service
+    environment:
+      JWT_PUBLIC_KEY: file:/run/keys/jwt-public.pem
+      JWT_ISSUER: ${JWT_ISSUER:-highload-ml}
+      CONFIG_SERVER_URL: http://config-server:8888
+      EUREKA_URL: http://discovery-server:8761/eureka/
+      DB_HOST: file-db
+      DB_PASSWORD: ${FILE_DB_PASSWORD:?Set FILE_DB_PASSWORD in .env}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKET: ${S3_BUCKET:-ml-artifacts}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
+      FILE_MAX_SIZE: ${FILE_MAX_SIZE:-100MB}
+      FILE_TRANSFER_TIMEOUT: ${FILE_TRANSFER_TIMEOUT:-2m}
+    volumes:
+      - ./secrets/jwt-public.pem:/run/keys/jwt-public.pem:ro
+    depends_on:
+      config-server:
+        condition: service_healthy
+      discovery-server:
+        condition: service_healthy
+      file-db:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+
   api-gateway:
     build:
       context: .
@@ -153,6 +225,7 @@ services:
       CONFIG_SERVER_URL: http://config-server:8888
       EUREKA_URL: http://discovery-server:8761/eureka/
       SERVER_PORT: 8080
+      FILE_GATEWAY_TIMEOUT_MS: ${FILE_GATEWAY_TIMEOUT_MS:-130000}
     ports:
       - "${GATEWAY_PORT:-8080}:8080"
     volumes:
@@ -199,3 +272,5 @@ services:
 
 volumes:
   postgres-data:
+  file-db-data:
+  seaweed-data:

@@ -12,6 +12,7 @@ public record ArtifactResponse(
         ArtifactType type,
         String path,
         long sizeBytes,
+        UUID fileId,
         Instant createdAt
 ) {
 }
