@@ -15,6 +15,7 @@ import ru.itmo.highload_ml.tracking.api.dto.*;
 import ru.itmo.highload_ml.tracking.exception.*;
 import ru.itmo.highload_ml.tracking.mapper.ArtifactMapper;
 import ru.itmo.highload_ml.tracking.model.*;
+import ru.itmo.highload_ml.tracking.port.FileMetadata;
 import ru.itmo.highload_ml.tracking.repository.*;
 
 @Service
@@ -25,17 +26,20 @@ public class ArtifactService {
     private final ArtifactMapper mapper;
     private final TransactionalOperator transactions;
     private final RunService runService;
+    private final FileMetadata files;
 
     public Mono<ArtifactResponse> register(UUID id, CreateArtifactRequest request, Actor actor) {
-        return runService.requireWrite(id, actor).then(Mono.defer(() ->
-                transactions.execute(status -> saveArtifact(id, request)).single()));
+        return runService.requireWrite(id, actor)
+                .flatMap(projectId -> request.fileId() == null ? Mono.just(request.sizeBytes())
+                        : files.size(projectId, request.fileId(), actor))
+                .flatMap(size -> transactions.execute(status -> saveArtifact(id, request, size)).single());
     }
 
-    private Mono<ArtifactResponse> saveArtifact(UUID id, CreateArtifactRequest request) {
-        return runs.findById(id).switchIfEmpty(Mono.error(new RunNotFoundException(id))).flatMap(run -> {
+    private Mono<ArtifactResponse> saveArtifact(UUID id, CreateArtifactRequest request, long size) {
+        return runs.lockById(id).switchIfEmpty(Mono.error(new RunNotFoundException(id))).flatMap(run -> {
             if (run.getStatus() != RunStatus.RUNNING)
                 return Mono.error(new RunNotAcceptingArtifactsException(id, run.getStatus()));
-            return artifacts.save(new Artifact(id, request.name(), request.type(), request.path(), request.sizeBytes()))
+            return artifacts.save(new Artifact(id, request.name(), request.type(), request.path(), size, request.fileId()))
                     .map(mapper::toResponse);
         });
     }

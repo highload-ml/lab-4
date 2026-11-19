@@ -1,0 +1,16 @@
+spring:
+  cloud:
+    config:
+      enabled: false
+  liquibase:
+    change-log: classpath:/db/files.sql
+  webflux:
+    problemdetails:
+      enabled: true
+eureka:
+  client:
+    enabled: false
+app:
+  files:
+    max-size: 12MB
+    cleanup-delay: 1h

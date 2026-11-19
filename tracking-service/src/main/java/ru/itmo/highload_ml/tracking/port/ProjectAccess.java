@@ -7,5 +7,5 @@ import reactor.core.publisher.Mono;
 import ru.itmo.highload_ml.security.Actor;
 
 public interface ProjectAccess {
-    Mono<Void> requireExperiment(UUID experimentId, String permission, boolean active, Actor actor);
+    Mono<UUID> requireExperiment(UUID experimentId, String permission, boolean active, Actor actor);
 }

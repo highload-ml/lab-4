@@ -8,3 +8,6 @@ databaseChangeLog:
   - include:
       file: tracking/203-create-artifacts.yml
       relativeToChangelogFile: true
+  - include:
+      file: tracking/204-files-and-outbox.sql
+      relativeToChangelogFile: true

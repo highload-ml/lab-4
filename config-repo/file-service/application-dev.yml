@@ -1,0 +1,21 @@
+spring:
+  r2dbc:
+    url: r2dbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:files}
+    username: ${DB_USERNAME:files}
+    password: ${DB_PASSWORD}
+  liquibase:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:files}
+    user: ${DB_USERNAME:files}
+    password: ${DB_PASSWORD}
+    change-log: classpath:/db/files.sql
+app:
+  files:
+    max-size: ${FILE_MAX_SIZE:100MB}
+    transfer-timeout: ${FILE_TRANSFER_TIMEOUT:2m}
+  s3:
+    endpoint: ${S3_ENDPOINT:}
+    region: ${S3_REGION:us-east-1}
+    bucket: ${S3_BUCKET:ml-artifacts}
+    path-style: ${S3_PATH_STYLE:true}
+springdoc:
+  paths-to-match: /api/v1/**

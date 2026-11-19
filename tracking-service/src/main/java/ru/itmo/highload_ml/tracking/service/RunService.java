@@ -19,6 +19,7 @@ import ru.itmo.highload_ml.tracking.mapper.RunMapper;
 import ru.itmo.highload_ml.tracking.model.*;
 import ru.itmo.highload_ml.tracking.port.ProjectAccess;
 import ru.itmo.highload_ml.tracking.repository.RunRepository;
+import ru.itmo.highload_ml.tracking.repository.RunOutbox;
 
 @Service
 @RequiredArgsConstructor
@@ -27,6 +28,7 @@ public class RunService {
     private final RunMapper mapper;
     private final ProjectAccess projects;
     private final TransactionalOperator transactions;
+    private final RunOutbox outbox;
 
     public Mono<RunResponse> create(UUID experimentId, CreateRunRequest request, Actor actor) {
         actor.require("ML_ENGINEER");
@@ -38,12 +40,12 @@ public class RunService {
     public Mono<Run> requireRun(UUID id, Actor actor) {
         return findRun(id).flatMap(run -> projects.requireExperiment(run.getExperimentId(), "READ", false, actor).thenReturn(run));
     }
-    public Mono<Run> requireWrite(UUID id, Actor actor) {
+    public Mono<UUID> requireWrite(UUID id, Actor actor) {
         actor.require("ML_ENGINEER");
         return findRun(id).flatMap(run -> {
             if (!actor.supervisor() && !actor.getId().equals(run.getAuthorId()))
                 return Mono.error(new AccessDeniedException("Only the run author may modify it"));
-            return projects.requireExperiment(run.getExperimentId(), "WRITE", false, actor).thenReturn(run);
+            return projects.requireExperiment(run.getExperimentId(), "WRITE", false, actor);
         });
     }
     private Mono<Run> findRun(UUID id) {
@@ -61,14 +63,18 @@ public class RunService {
     public Mono<RunResponse> fail(UUID id, Actor actor) { return transition(id, RunStatus.FAILED, actor); }
 
     private Mono<RunResponse> transition(UUID id, RunStatus target, Actor actor) {
-        return requireWrite(id, actor).then(Mono.defer(() ->
-                transactions.execute(status -> updateState(id, target)).single()));
+        return requireWrite(id, actor).flatMap(projectId ->
+                transactions.execute(status -> updateState(id, projectId, target)).single());
     }
 
-    private Mono<RunResponse> updateState(UUID id, RunStatus target) {
-        return findRun(id).flatMap(run -> {
-            run.transitionTo(target, Instant.now().truncatedTo(ChronoUnit.MICROS));
-            return runs.save(run).map(mapper::toResponse);
+    private Mono<RunResponse> updateState(UUID id, UUID projectId, RunStatus target) {
+        return runs.lockById(id).switchIfEmpty(Mono.error(new RunNotFoundException(id))).flatMap(run -> {
+            Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+            run.transitionTo(target, now);
+            return runs.save(run).flatMap(saved -> {
+                if (target == RunStatus.RUNNING) return Mono.just(mapper.toResponse(saved));
+                return outbox.append(projectId, saved, now).thenReturn(mapper.toResponse(saved));
+            });
         });
     }
 }

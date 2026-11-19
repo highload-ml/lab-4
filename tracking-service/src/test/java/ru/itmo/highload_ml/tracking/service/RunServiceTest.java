@@ -28,14 +28,16 @@ import static org.assertj.core.api.Assertions.*;
 
 @ExtendWith(MockitoExtension.class)
 class RunServiceTest extends ServiceTestSupport {
+    private static final UUID PROJECT = UUID.randomUUID();
     @Mock RunRepository runs;
+    @Mock ru.itmo.highload_ml.tracking.repository.RunOutbox outbox;
     @Mock ProjectAccess projects;
     RunService service;
     UUID id = UUID.randomUUID();
     UUID experimentId = UUID.randomUUID();
     @BeforeEach void setup() {
-        service = new RunService(runs, new RunMapper(), projects, transactions);
-        lenient().when(projects.requireExperiment(any(), any(), anyBoolean(), any())).thenReturn(Mono.empty());
+        service = new RunService(runs, new RunMapper(), projects, transactions, outbox);
+        lenient().when(projects.requireExperiment(any(), any(), anyBoolean(), any())).thenReturn(Mono.just(PROJECT));
     }
     static Stream<Arguments> transitions() {
         return Stream.of(RunStatus.values()).flatMap(from -> Stream.of(RunStatus.RUNNING, RunStatus.COMPLETED, RunStatus.FAILED)
@@ -48,6 +50,8 @@ class RunServiceTest extends ServiceTestSupport {
         when(runs.findById(id)).thenReturn(Mono.just(run));
         boolean valid = (from == RunStatus.CREATED && to == RunStatus.RUNNING)
                 || (from == RunStatus.RUNNING && to != RunStatus.RUNNING);
+        when(runs.lockById(id)).thenReturn(Mono.just(run));
+        if (valid && to != RunStatus.RUNNING) when(outbox.append(eq(PROJECT), eq(run), any())).thenReturn(Mono.empty());
         if (valid) when(runs.save(run)).thenReturn(Mono.just(run));
         Mono<?> operation = to == RunStatus.RUNNING ? service.start(id, ACTOR) : to == RunStatus.COMPLETED ? service.complete(id, ACTOR) : service.fail(id, ACTOR);
         if (valid) {
@@ -72,7 +76,7 @@ class RunServiceTest extends ServiceTestSupport {
     }
     @Test void createsOnlyAfterMembershipCheck() {
         UUID author = UUID.randomUUID();
-        when(projects.requireExperiment(experimentId, "WRITE", true, ACTOR)).thenReturn(Mono.empty());
+        when(projects.requireExperiment(experimentId, "WRITE", true, ACTOR)).thenReturn(Mono.just(PROJECT));
         when(runs.save(any())).thenAnswer(call -> { Run run = call.getArgument(0); run.setId(id); return Mono.just(run); });
         StepVerifier.create(service.create(experimentId, new CreateRunRequest("run"), ACTOR))
                 .assertNext(run -> { assertThat(run.id()).isEqualTo(id); assertThat(run.status()).isEqualTo(RunStatus.CREATED); }).verifyComplete();
@@ -80,14 +84,14 @@ class RunServiceTest extends ServiceTestSupport {
     @Test void scrollingReturnsPageAndOneLookaheadRow() {
         var page = PageRequest.of(1, 2, Sort.by("createdAt", "id").descending());
         Run run = new Run(experimentId, UUID.randomUUID(), "run"); run.setId(id);
-        when(projects.requireExperiment(experimentId, "READ", false, ACTOR)).thenReturn(Mono.empty());
+        when(projects.requireExperiment(experimentId, "READ", false, ACTOR)).thenReturn(Mono.just(PROJECT));
         when(runs.findByExperimentId(experimentId, page)).thenReturn(Flux.just(run, run));
         when(runs.findByExperimentId(experimentId, page.next())).thenReturn(Flux.just(run, run));
         StepVerifier.create(service.findAll(experimentId, page, ACTOR)).expectNextCount(3).verifyComplete();
     }
     @Test void emptyPageReturnsNoRows() {
         var page = PageRequest.of(0, 3, Sort.by("createdAt", "id").descending());
-        when(projects.requireExperiment(experimentId, "READ", false, ACTOR)).thenReturn(Mono.empty());
+        when(projects.requireExperiment(experimentId, "READ", false, ACTOR)).thenReturn(Mono.just(PROJECT));
         when(runs.findByExperimentId(experimentId, page)).thenReturn(Flux.empty());
         when(runs.findByExperimentId(experimentId, page.next())).thenReturn(Flux.empty());
         StepVerifier.create(service.findAll(experimentId, page, ACTOR)).verifyComplete();

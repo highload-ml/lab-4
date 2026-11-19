@@ -16,6 +16,7 @@ import static org.mockito.Mockito.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.assertj.core.api.Assertions.*;
 class CommitVisibilityTest {
+    private static final UUID PROJECT = UUID.randomUUID();
     @Test void resultWaitsForCommitAndIsDiscardedOnCommitFailure() {
         var manager = mock(ReactiveTransactionManager.class);
         var transaction = mock(ReactiveTransaction.class);
@@ -26,10 +27,12 @@ class CommitVisibilityTest {
         UUID id = UUID.randomUUID();
         var run = new Run(UUID.randomUUID(), UUID.randomUUID(), "run"); run.setId(id);
         when(repository.findById(id)).thenReturn(Mono.just(run));
+        when(repository.lockById(id)).thenReturn(Mono.just(run));
         when(repository.save(run)).thenReturn(Mono.just(run));
         var projects = mock(ProjectAccess.class);
-        when(projects.requireExperiment(any(), any(), anyBoolean(), any())).thenReturn(Mono.empty());
-        var service = new RunService(repository, new RunMapper(), projects, TransactionalOperator.create(manager));
+        when(projects.requireExperiment(any(), any(), anyBoolean(), any())).thenReturn(Mono.just(PROJECT));
+        var service = new RunService(repository, new RunMapper(), projects, TransactionalOperator.create(manager),
+                mock(ru.itmo.highload_ml.tracking.repository.RunOutbox.class));
         StepVerifier.create(service.start(id, ACTOR)).then(() -> assertThat(committed.tryEmitError(new IllegalStateException("commit failed")))
                 .isEqualTo(Sinks.EmitResult.OK)).expectErrorMessage("commit failed").verify();
     }

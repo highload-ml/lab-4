@@ -21,7 +21,7 @@ class FeignProjectAccessTest {
     UUID experiment = UUID.randomUUID(), project = UUID.randomUUID(), author = UUID.randomUUID();
     @Test void checksMembershipOnlyForActiveExperiment() {
         when(client.experiment(experiment, ACTOR.getAuthorization())).thenReturn(new ProjectClient.ExperimentDetails(experiment, project, true));
-        StepVerifier.create(new FeignProjectAccess(client).requireExperiment(experiment, "WRITE", true, ACTOR)).verifyComplete();
+        StepVerifier.create(new FeignProjectAccess(client).requireExperiment(experiment, "WRITE", true, ACTOR)).expectNext(project).verifyComplete();
         verify(client).checkAccess(project, "WRITE", ACTOR.getAuthorization());
     }
     @Test void rejectsInactiveExperimentWithoutMembershipCall() {
@@ -44,7 +44,7 @@ class FeignProjectAccessTest {
     @Test void readingUsesTheExperimentEndpointsExistingAccessCheck() {
         when(client.experiment(experiment, ACTOR.getAuthorization()))
                 .thenReturn(new ProjectClient.ExperimentDetails(experiment, project, true));
-        StepVerifier.create(new FeignProjectAccess(client).requireExperiment(experiment, "READ", false, ACTOR)).verifyComplete();
+        StepVerifier.create(new FeignProjectAccess(client).requireExperiment(experiment, "READ", false, ACTOR)).expectNext(project).verifyComplete();
         verify(client).experiment(experiment, ACTOR.getAuthorization());
         verifyNoMoreInteractions(client);
     }

@@ -24,22 +24,23 @@ class ArtifactServiceTest extends ServiceTestSupport {
     @Mock RunRepository runs;
     @Mock ArtifactRepository artifacts;
     @Mock RunService runService;
+    @Mock ru.itmo.highload_ml.tracking.port.FileMetadata files;
     ArtifactService service;
     UUID id = UUID.randomUUID();
-    CreateArtifactRequest request = new CreateArtifactRequest("model", ArtifactType.MODEL, "models/a.bin", 42L);
-    @BeforeEach void setup() { service = new ArtifactService(runs, artifacts, new ArtifactMapper(), transactions, runService); lenient().when(runService.requireWrite(id, ACTOR)).thenReturn(Mono.just(run(RunStatus.RUNNING))); }
+    CreateArtifactRequest request = new CreateArtifactRequest("model", ArtifactType.MODEL, "models/a.bin", 42L, null);
+    @BeforeEach void setup() { service = new ArtifactService(runs, artifacts, new ArtifactMapper(), transactions, runService, files); lenient().when(runService.requireWrite(id, ACTOR)).thenReturn(Mono.just(UUID.randomUUID())); }
     Run run(RunStatus status) { Run run = new Run(UUID.randomUUID(), UUID.randomUUID(), "run"); run.setId(id); run.setStatus(status); return run; }
     @Test void rejectsNonRunningRun() {
-        when(runs.findById(id)).thenReturn(Mono.just(run(RunStatus.CREATED)));
+        when(runs.lockById(id)).thenReturn(Mono.just(run(RunStatus.CREATED)));
         StepVerifier.create(service.register(id, request, ACTOR)).expectError(RunNotAcceptingArtifactsException.class).verify();
         verifyNoInteractions(artifacts);
     }
     @Test void rejectsUnknownRun() {
-        when(runs.findById(id)).thenReturn(Mono.empty());
+        when(runs.lockById(id)).thenReturn(Mono.empty());
         StepVerifier.create(service.register(id, request, ACTOR)).expectError(RunNotFoundException.class).verify();
     }
     @Test void registersMetadata() {
-        when(runs.findById(id)).thenReturn(Mono.just(run(RunStatus.RUNNING)));
+        when(runs.lockById(id)).thenReturn(Mono.just(run(RunStatus.RUNNING)));
         when(artifacts.save(any())).thenAnswer(call -> { Artifact a = call.getArgument(0); a.setId(UUID.randomUUID()); return Mono.just(a); });
         StepVerifier.create(service.register(id, request, ACTOR)).assertNext(a -> {
             assertThat(a.type()).isEqualTo(ArtifactType.MODEL); assertThat(a.path()).isEqualTo("models/a.bin");
