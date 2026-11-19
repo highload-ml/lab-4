@@ -1,6 +1,7 @@
 package ru.itmo.highload_ml.project.model;
 
 import jakarta.persistence.*;
+import ru.itmo.highload_ml.project.application.ExperimentCommands;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -16,7 +17,7 @@ import java.util.UUID;
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "experiments")
-public class Experiment {
+public class Experiment implements ExperimentCommands.Draft<Tag> {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)

@@ -2,66 +2,55 @@ package ru.itmo.highload_ml.registry.service;
 
 import java.util.UUID;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
 import ru.itmo.highload_ml.registry.api.dto.ModelVersionResponse;
 import ru.itmo.highload_ml.registry.api.dto.RegisterModelVersionRequest;
-import ru.itmo.highload_ml.registry.client.ProjectClient;
-import ru.itmo.highload_ml.registry.client.TrackingClient;
-import ru.itmo.highload_ml.registry.exception.InvalidModelArtifactException;
+import ru.itmo.highload_ml.registry.client.FeignRegistryDependencies;
+import ru.itmo.highload_ml.registry.application.RegistryOperations;
 import ru.itmo.highload_ml.security.Actor;
 
 @Service
-@RequiredArgsConstructor
 public class RegistryService {
-    private final ProjectClient projects;
-    private final TrackingClient tracking;
-    private final ModelVersionService versions;
+    private final RegistryOperations operations;
+
+    private final FeignRegistryDependencies dependencies;
+
+    public RegistryService(FeignRegistryDependencies dependencies, RegistryOperations.Versions versions) {
+        this.dependencies = dependencies;
+        this.operations = new RegistryOperations(versions);
+    }
+
+    private static ModelVersionResponse response(RegistryOperations.Version version) {
+        return new ModelVersionResponse(version.id(), version.projectId(), version.artifactId(), version.version(),
+                version.state(), version.createdAt(), version.promotedAt());
+    }
 
     public ModelVersionResponse register(UUID projectId, RegisterModelVersionRequest request, Actor actor) {
-        actor.require("ML_ENGINEER");
-        projects.checkAccess(projectId, "WRITE", actor.getAuthorization());
-        var artifact = tracking.artifact(request.artifactId(), actor.getAuthorization());
-        if (!"MODEL".equals(artifact.type())) {
-            throw new InvalidModelArtifactException(request.artifactId(), "artifact type must be MODEL");
-        }
-        if (!"COMPLETED".equals(artifact.runStatus())) {
-            throw new InvalidModelArtifactException(request.artifactId(), "source run must be COMPLETED");
-        }
-
-        if (!projectId.equals(projects.experiment(artifact.experimentId(), actor.getAuthorization()).projectId())) {
-            throw new InvalidModelArtifactException(request.artifactId(), "artifact belongs to another project");
-        }
-        return versions.register(projectId, request.artifactId());
+        return response(operations.register(projectId, request.artifactId(), dependencies.forActor(actor)));
     }
 
     public ModelVersionResponse getById(UUID projectId, UUID id, Actor actor) {
-        projects.checkAccess(projectId, "READ", actor.getAuthorization());
-        return versions.getById(projectId, id);
+        return response(operations.getById(projectId, id, dependencies.forActor(actor)));
     }
 
     public Page<ModelVersionResponse> findAll(UUID projectId, Pageable pageable, Actor actor) {
-        projects.checkAccess(projectId, "READ", actor.getAuthorization());
-        return versions.findAll(projectId, pageable);
+        var result = operations.findAll(projectId, pageable.getPageNumber(), pageable.getPageSize(), dependencies.forActor(actor));
+        return new PageImpl<>(result.items().stream().map(RegistryService::response).toList(), pageable, result.total());
     }
 
     public ModelVersionResponse getProduction(UUID projectId, Actor actor) {
-        projects.checkAccess(projectId, "READ", actor.getAuthorization());
-        return versions.getProduction(projectId);
+        return response(operations.getProduction(projectId, dependencies.forActor(actor)));
     }
 
     public ModelVersionResponse stage(UUID projectId, UUID id, Actor actor) {
-        actor.require("REVIEWER");
-        projects.checkAccess(projectId, "REVIEW", actor.getAuthorization());
-        return versions.stage(projectId, id);
+        return response(operations.stage(projectId, id, dependencies.forActor(actor)));
     }
 
     public ModelVersionResponse promote(UUID projectId, UUID id, Actor actor) {
-        actor.require("REVIEWER");
-        projects.checkAccess(projectId, "REVIEW", actor.getAuthorization());
-        return versions.promote(projectId, id);
+        return response(operations.promote(projectId, id, dependencies.forActor(actor)));
     }
 }

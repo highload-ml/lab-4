@@ -21,7 +21,7 @@ class ModelVersionServiceTest {
     @Mock RegistryCounterRepository counter;
     ModelVersionService service;
     UUID project = UUID.randomUUID(), artifact = UUID.randomUUID();
-    @BeforeEach void setup() { service = new ModelVersionService(versions, counter); }
+    @BeforeEach void setup() { service = new ModelVersionService(versions, new JpaVersionWrites(versions, counter)); }
 
     @Test void duplicateDoesNotAllocateNumber() {
         when(versions.existsByArtifactId(artifact)).thenReturn(true);

@@ -2,7 +2,8 @@ package ru.itmo.highload_ml.project.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
+import ru.itmo.highload_ml.project.repository.JpaMembershipChanges;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -57,11 +58,17 @@ class ProjectMembershipServiceTest {
     @Spy
     private ProjectMapper projectMapper = new ProjectMapper();
 
-    @InjectMocks
     private ProjectMembershipService membershipService;
 
     private final Project project = project("fraud");
     private final User alice = user("alice");
+
+    @BeforeEach
+    void configure() {
+        var store = new JpaMembershipChanges(projectRepository, membershipRepository);
+        membershipService = new ProjectMembershipService(projectRepository, membershipRepository, userRepository,
+                projectMapper, store);
+    }
 
     @Test
     void addMemberCreatesMembership() {

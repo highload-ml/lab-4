@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import ru.itmo.highload_ml.registry.exception.InvalidModelVersionTransitionException;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -61,24 +60,15 @@ public class ModelVersion {
     }
 
     public void stage() {
-        requireState(ModelVersionState.NEW, ModelVersionState.STAGING);
-        state = ModelVersionState.STAGING;
+        state = state.transitionTo(id, ModelVersionState.STAGING);
     }
 
     public void promote(Instant at) {
-        requireState(ModelVersionState.STAGING, ModelVersionState.PRODUCTION);
-        state = ModelVersionState.PRODUCTION;
+        state = state.transitionTo(id, ModelVersionState.PRODUCTION);
         promotedAt = at;
     }
 
     public void archive() {
-        requireState(ModelVersionState.PRODUCTION, ModelVersionState.ARCHIVED);
-        state = ModelVersionState.ARCHIVED;
-    }
-
-    private void requireState(ModelVersionState expected, ModelVersionState target) {
-        if (state != expected) {
-            throw new InvalidModelVersionTransitionException(id, state, target);
-        }
+        state = state.transitionTo(id, ModelVersionState.ARCHIVED);
     }
 }

@@ -12,7 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
-import ru.itmo.highload_ml.registry.api.dto.ModelVersionResponse;
+import ru.itmo.highload_ml.registry.application.RegistryOperations.Version;
 import ru.itmo.highload_ml.registry.exception.*;
 import ru.itmo.highload_ml.registry.model.ModelVersionState;
 import ru.itmo.highload_ml.registry.service.ModelVersionService;
@@ -26,7 +26,7 @@ class ModelVersionIntegrationTest extends BaseIntegrationTest {
     @BeforeEach
     void clean() { jdbc.execute("TRUNCATE model_versions, registry_version_counters"); }
 
-    ModelVersionResponse register() { return service.register(project, UUID.randomUUID()); }
+    Version register() { return service.register(project, UUID.randomUUID()); }
 
     @Test
     void registersNumbersListsAndScopesReadsToProject() {
@@ -86,7 +86,7 @@ class ModelVersionIntegrationTest extends BaseIntegrationTest {
     @Test
     void concurrentRegistrationsAllocateDifferentNumbers() throws Exception {
         var values = together(this::register, this::register);
-        assertThat(values).extracting(ModelVersionResponse::version).containsExactlyInAnyOrder(1L, 2L);
+        assertThat(values).extracting(Version::version).containsExactlyInAnyOrder(1L, 2L);
     }
 
     @Test

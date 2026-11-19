@@ -6,7 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.itmo.highload_ml.project.exception.ProjectNotFoundException;
-import ru.itmo.highload_ml.project.repository.ProjectRepository;
+import ru.itmo.highload_ml.project.application.ProjectAccess.Directory;
 
 import java.util.UUID;
 
@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class ProjectAccessServiceTest {
 
     @Mock
-    private ProjectRepository projectRepository;
+    private Directory projectRepository;
 
     @InjectMocks
     private ProjectAccessService accessService;
@@ -27,13 +27,13 @@ class ProjectAccessServiceTest {
 
     @Test
     void passesForExistingProject() {
-        when(projectRepository.existsById(projectId)).thenReturn(true);
+        when(projectRepository.exists(projectId)).thenReturn(true);
         assertThatCode(() -> accessService.requireExists(projectId)).doesNotThrowAnyException();
     }
 
     @Test
     void rejectsUnknownProject() {
-        when(projectRepository.existsById(projectId)).thenReturn(false);
+        when(projectRepository.exists(projectId)).thenReturn(false);
         assertThatThrownBy(() -> accessService.requireExists(projectId)).isInstanceOf(ProjectNotFoundException.class);
     }
 }

@@ -17,12 +17,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.Instant;
+import ru.itmo.highload_ml.project.application.MembershipChanges;
 
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @Table(name = "project_memberships")
-public class ProjectMembership {
+public class ProjectMembership implements MembershipChanges.Member {
 
     @EmbeddedId
     private ProjectMembershipId id;

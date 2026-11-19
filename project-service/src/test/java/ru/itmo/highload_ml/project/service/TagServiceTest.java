@@ -2,7 +2,8 @@ package ru.itmo.highload_ml.project.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
+import ru.itmo.highload_ml.project.repository.JpaTagCatalog;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -26,8 +27,12 @@ class TagServiceTest {
     @Mock
     private TagRepository tagRepository;
 
-    @InjectMocks
     private TagService service;
+
+    @BeforeEach
+    void configure() {
+        service = new TagService(tagRepository, new JpaTagCatalog(tagRepository));
+    }
 
     @Test
     void createReturnsResponse() {

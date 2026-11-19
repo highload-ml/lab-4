@@ -1,5 +1,6 @@
 package ru.itmo.highload_ml.project.service;
 
+import ru.itmo.highload_ml.project.application.ProjectAccess.Permission;
 import java.util.UUID;
 
 import lombok.RequiredArgsConstructor;
@@ -33,7 +34,7 @@ public class InternalProjectService {
     public ExperimentDetails experiment(UUID experimentId) {
         var experiment = experiments.findById(experimentId)
                 .orElseThrow(() -> new ExperimentNotFoundException(experimentId));
-        projectAccess.require(experiment.getProjectId(), ProjectAccessService.Permission.READ);
+        projectAccess.require(experiment.getProjectId(), Permission.READ);
         return new ExperimentDetails(experiment.getId(), experiment.getProjectId(), experiment.isActive());
     }
 
@@ -45,7 +46,7 @@ public class InternalProjectService {
     }
 
     @PreAuthorize("isAuthenticated()")
-    public void checkAccess(UUID projectId, ProjectAccessService.Permission permission) {
+    public void checkAccess(UUID projectId, Permission permission) {
         projectAccess.require(projectId, permission);
     }
 }

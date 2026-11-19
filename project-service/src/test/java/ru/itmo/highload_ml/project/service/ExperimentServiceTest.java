@@ -2,7 +2,8 @@ package ru.itmo.highload_ml.project.service;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
+import ru.itmo.highload_ml.project.repository.JpaExperimentStore;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -45,8 +46,13 @@ class ExperimentServiceTest {
     @Spy
     private ExperimentMapper mapper = new ExperimentMapper();
 
-    @InjectMocks
     private ExperimentService service;
+
+    @BeforeEach
+    void configure() {
+        var store = new JpaExperimentStore(projectRepository, experimentRepository, tagRepository);
+        service = new ExperimentService(experimentRepository, mapper, store);
+    }
 
     @Test
     void createSavesExperimentInLockedProject() {
