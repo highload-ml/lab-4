@@ -1,0 +1,12 @@
+spring:
+  config:
+    import: classpath:notification-settings.yml
+  cloud:
+    config:
+      enabled: false
+  webflux:
+    problemdetails:
+      enabled: true
+eureka:
+  client:
+    enabled: false

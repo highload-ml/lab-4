@@ -87,6 +87,26 @@ SeaweedFS `weed mini` по S3. Контейнер SeaweedFS создаёт ба�
 Терминальные события сохраняются в PostgreSQL и будут опубликованы после
 включения relay и запуска брокеров.
 
+## Уведомления
+
+Compose запускает три брокера Kafka и `kafka-init`, который создаёт два топика
+событий и `notifications.dlt.v1`. У топиков три партиции, три копии и порог
+двух синхронизированных реплик. Список уведомлений доступен в Gateway и в
+разделе **Notifications** общего Swagger.
+
+Автоматическая проверка через Gateway использует учётные данные супервайзера
+из окружения. Она создаёт инженера, ревьюера и новый проект, завершает run,
+выполняет promote и проверяет уведомления обоих пользователей.
+
+```sh
+python3 scripts/messaging-smoke.py
+```
+
+Настройки базы сервиса уведомлений задаются через `NOTIFICATION_DB_PASSWORD`,
+адреса Kafka — через `KAFKA_BOOTSTRAP_SERVERS`. Если Kafka недоступна, Tracking
+и Registry сохраняют события в своих outbox и повторяют отправку позже.
+[Контракт событий и API](docs/contracts/events.md).
+
 ## Демонстрация в Swagger
 
 1. `POST /api/v1/auth/login`: nickname и password супервайзера. Скопируйте `accessToken` в

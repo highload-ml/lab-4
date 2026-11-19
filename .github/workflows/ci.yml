@@ -69,6 +69,7 @@ jobs:
         run: |
           python3 scripts/tracking-smoke.py
           python3 scripts/registry-smoke.py
+          python3 scripts/messaging-smoke.py
 
       - name: Collect container logs
         if: always()
