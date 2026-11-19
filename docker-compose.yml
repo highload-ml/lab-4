@@ -223,6 +223,8 @@ services:
       SERVER_PORT: 8083
       DB_HOST: db
       DB_NAME: registry
+      KAFKA_BOOTSTRAP_SERVERS: ${KAFKA_BOOTSTRAP_SERVERS:-kafka-1:9092,kafka-2:9092,kafka-3:9092}
+      REGISTRY_OUTBOX_ENABLED: ${REGISTRY_OUTBOX_ENABLED:-true}
       DB_USERNAME: registry
       DB_PASSWORD: ${REGISTRY_DB_PASSWORD:?Set REGISTRY_DB_PASSWORD in .env}
     volumes:

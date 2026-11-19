@@ -9,6 +9,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.itmo.highload_ml.registry.exception.*;
 import ru.itmo.highload_ml.registry.model.ModelVersion;
+import ru.itmo.highload_ml.registry.messaging.RegistryOutbox;
 import ru.itmo.highload_ml.registry.repository.*;
 import ru.itmo.highload_ml.registry.service.ModelVersionService;
 import static org.mockito.Mockito.*;
@@ -19,9 +20,10 @@ import static org.assertj.core.api.Assertions.*;
 class ModelVersionServiceTest {
     @Mock ModelVersionRepository versions;
     @Mock RegistryCounterRepository counter;
+    @Mock RegistryOutbox outbox;
     ModelVersionService service;
     UUID project = UUID.randomUUID(), artifact = UUID.randomUUID();
-    @BeforeEach void setup() { service = new ModelVersionService(versions, counter); }
+    @BeforeEach void setup() { service = new ModelVersionService(versions, counter, outbox); }
 
     @Test void duplicateDoesNotAllocateNumber() {
         when(versions.existsByArtifactId(artifact)).thenReturn(true);
@@ -40,10 +42,11 @@ class ModelVersionServiceTest {
     @Test void promotionLocksProjectBeforeTargetAndRejectsInvalidState() {
         UUID id = UUID.randomUUID();
         when(versions.findLockedByIdAndProjectId(id, project)).thenReturn(Optional.of(new ModelVersion(project, artifact, 1)));
-        assertThatThrownBy(() -> service.promote(project, id)).isInstanceOf(InvalidModelVersionTransitionException.class);
+        assertThatThrownBy(() -> service.promote(project, id, UUID.randomUUID())).isInstanceOf(InvalidModelVersionTransitionException.class);
         var order = inOrder(counter, versions);
         order.verify(counter).lock(project);
         order.verify(versions).findLockedByIdAndProjectId(id, project);
         verify(versions, never()).flush();
+        verifyNoInteractions(outbox);
     }
 }
