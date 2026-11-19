@@ -1,0 +1,10 @@
+{
+  "eventId": "ace14a66-a7a3-4ca4-9175-4b7c883ee877",
+  "eventType": "RunStatusChanged",
+  "schemaVersion": 1,
+  "occurredAt": "2026-11-19T12:00:00Z",
+  "projectId": "347ffb26-8054-4ed9-8bfd-da68c1de0fa2",
+  "recipientId": "7b8e66f4-f46e-4b64-88ab-585305d303be",
+  "runId": "15501828-faa3-4af6-9499-ef912c193c5a",
+  "status": "COMPLETED"
+}

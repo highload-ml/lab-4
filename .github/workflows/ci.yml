@@ -60,8 +60,10 @@ jobs:
       - name: Build and start microservices
         run: docker compose --env-file .env.example up --build --wait --wait-timeout 240
 
-      - name: Verify JWT and project API
-        run: python3 scripts/smoke.py
+      - name: Verify JWT, project API and Swagger UI
+        run: |
+          python3 scripts/smoke.py
+          curl --fail --silent --show-error --location --output /dev/null http://localhost:8080/swagger-ui.html
 
       - name: Verify tracking and registry authorization
         run: |
