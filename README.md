@@ -1,7 +1,7 @@
 # Highload ML — ЛР №4
 
 Основа ЛР №4 — коммит ЛР №3 `271627f3df50e59d26545f96d27bf8d25a3ba4ff` из `main`.
-Текущий стенд запускает сервисы ЛР №3. Контракты следующего этапа описаны отдельно.
+Контракты ЛР №4 описаны отдельно.
 
 - [События Kafka и API уведомлений](docs/contracts/events.md)
 - [Файловое API и привязка артефактов](docs/contracts/files.md)
@@ -12,7 +12,7 @@
 | Ветка | Владелец | Область |
 |---|---|---|
 | `feat/lab4-messaging` | Разработчик 1 | Kafka, `notification-service`, `project-service`, `registry-service` |
-| `feat/lab4-files` | Разработчик 2 | `file-service`, `tracking-service`, соседний репозиторий `ml-versioning-python` |
+| `feat/lab4-files` | Разработчик 2 | `file-service`, `tracking-service` |
 
 Общие `settings.gradle`, `build.gradle`, Dockerfile, Compose, CI и маршруты Gateway
 редактирует разработчик 1. Разработчик 2 передаёт ему имя модуля, маршруты,
@@ -41,7 +41,7 @@ Feign передаёт исходный JWT явным параметром, в�
 ## Запуск
 
 Нужны Docker Compose v2, OpenSSL; для локальной сборки — JDK 21.
-Скопируйте `.env.example` в `.env`, задайте четыре пароля БД и `BOOTSTRAP_PASSWORD` (минимум 8 символов, максимум 72 UTF-8 байта).
+Скопируйте `.env.example` в `.env`, задайте пароли БД, ключи S3 и `BOOTSTRAP_PASSWORD` (минимум 8 символов, максимум 72 UTF-8 байта).
 
 ```sh
 export APP_UID=$(id -u) APP_GID=$(id -g)
@@ -71,6 +71,21 @@ ACCOUNT_INIT_PROFILE=recover-supervisor docker compose --profile tools run --bui
 
 `BOOTSTRAP_NICKNAME` здесь — nickname восстанавливаемого аккаунта, `BOOTSTRAP_PASSWORD` — новый
 пароль. Команда назначает ему SUPERVISOR; её нельзя запускать как обычный web-сервис.
+
+## Файлы и события Tracking
+
+File Service доступен через Gateway и раздел **Files** в Swagger. Он проверяет
+JWT и права проекта, сохраняет метаданные в PostgreSQL и передаёт байты в
+SeaweedFS `weed mini` по S3. Контейнер SeaweedFS создаёт бакет при запуске,
+а том `seaweed-data` хранит объекты при перезапусках. Пример загрузки, регистрации
+артефакта и скачивания есть в [файловом контракте](docs/contracts/files.md).
+
+Лимит загрузки задаёт `FILE_MAX_SIZE` (по умолчанию 100 МиБ), срок передачи —
+`FILE_TRANSFER_TIMEOUT` (2 минуты). При изменении срока согласуйте
+`FILE_GATEWAY_TIMEOUT_MS` с ним. Kafka-адреса задаёт `KAFKA_BOOTSTRAP_SERVERS`.
+При локальном запуске без Kafka можно задать `RUN_OUTBOX_ENABLED=false`.
+Терминальные события сохраняются в PostgreSQL и будут опубликованы после
+включения relay и запуска брокеров.
 
 ## Демонстрация в Swagger
 

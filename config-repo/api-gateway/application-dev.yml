@@ -18,6 +18,12 @@ spring:
               uri: lb://registry-service
               predicates:
                 - Path=/api/v1/projects/{projectId}/model-versions/**
+            - id: files-api
+              uri: lb://file-service
+              predicates:
+                - Path=/api/v1/projects/{projectId}/files/**
+              metadata:
+                response-timeout: ${FILE_GATEWAY_TIMEOUT_MS:130000}
             - id: tracking-api
               uri: lb://tracking-service
               predicates:
@@ -38,6 +44,12 @@ spring:
                 - Path=/v3/api-docs/tracking
               filters:
                 - SetPath=/v3/api-docs
+            - id: files-docs
+              uri: lb://file-service
+              predicates:
+                - Path=/v3/api-docs/files
+              filters:
+                - SetPath=/v3/api-docs
             - id: registry-docs
               uri: lb://registry-service
               predicates:
@@ -53,5 +65,7 @@ springdoc:
         url: /v3/api-docs/project
       - name: Tracking
         url: /v3/api-docs/tracking
+      - name: Files
+        url: /v3/api-docs/files
       - name: Registry
         url: /v3/api-docs/registry

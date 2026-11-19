@@ -1,2 +1,2 @@
 rootProject.name = 'highload-ml-lab4'
-include 'security-common', 'project-service', 'tracking-service', 'registry-service', 'discovery-server', 'config-server', 'api-gateway'
+include 'security-common', 'project-service', 'tracking-service', 'registry-service', 'discovery-server', 'config-server', 'api-gateway', 'file-service'
