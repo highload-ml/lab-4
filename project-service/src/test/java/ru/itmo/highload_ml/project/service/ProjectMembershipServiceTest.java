@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.BeforeEach;
 import ru.itmo.highload_ml.project.repository.JpaMembershipChanges;
+import ru.itmo.highload_ml.project.repository.JpaMembershipDirectory;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -66,8 +67,8 @@ class ProjectMembershipServiceTest {
     @BeforeEach
     void configure() {
         var store = new JpaMembershipChanges(projectRepository, membershipRepository);
-        membershipService = new ProjectMembershipService(projectRepository, membershipRepository, userRepository,
-                projectMapper, store);
+        membershipService = new ProjectMembershipService(projectMapper, store,
+                new JpaMembershipDirectory(projectRepository, membershipRepository, userRepository));
     }
 
     @Test
