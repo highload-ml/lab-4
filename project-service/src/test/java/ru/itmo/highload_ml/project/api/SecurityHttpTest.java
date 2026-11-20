@@ -24,7 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({AuthController.class, UserController.class, InternalProjectController.class})
 @Import({SecurityConfig.class, SigningConfig.class, PasswordConfig.class, CurrentUser.class,
-        AuthService.class, UserService.class, UserMapper.class, ProjectAccessService.class, InternalProjectService.class,
+        AuthService.class, UserService.class, UserMapper.class, JpaUserStore.class, JpaProjectDirectory.class, ProjectAccessService.class, InternalProjectService.class,
         ru.itmo.highload_ml.project.api.Pagination.class})
 class SecurityHttpTest {
     @Autowired MockMvc mvc;

@@ -3,7 +3,8 @@ package ru.itmo.highload_ml.project.service;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
+import ru.itmo.highload_ml.project.repository.JpaUserStore;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -48,8 +49,13 @@ class UserServiceTest {
     @Spy
     private UserMapper userMapper = new UserMapper();
 
-    @InjectMocks
     private UserService userService;
+
+    @BeforeEach
+    void configure() {
+        var store = new JpaUserStore(userRepository, membershipRepository);
+        userService = new UserService(passwordEncoder, userRepository, userMapper, store);
+    }
 
     @Test
     void createSavesUserAndReturnsResponse() {

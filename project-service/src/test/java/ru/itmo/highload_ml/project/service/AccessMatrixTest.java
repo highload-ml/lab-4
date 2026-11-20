@@ -1,5 +1,6 @@
 package ru.itmo.highload_ml.project.service;
 
+import ru.itmo.highload_ml.project.application.ProjectAccess.Permission;
 import java.util.*;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
@@ -25,12 +26,12 @@ class AccessMatrixTest {
             var project = new Project("p", null); ReflectionTestUtils.setField(project,"id",projectId);
             var user = new User("u", "hash", global); ReflectionTestUtils.setField(user,"id",userId);
             when(memberships.findById(any())).thenReturn(Optional.of(new ProjectMembership(project,user,projectRole)));
-            var access = new ProjectAccessService(projects,memberships,current);
-            for (var permission : ProjectAccessService.Permission.values()) {
-                boolean expected = global == UserRole.SUPERVISOR || permission == ProjectAccessService.Permission.READ
-                        || global == UserRole.ML_ENGINEER && permission == ProjectAccessService.Permission.MANAGE && projectRole == ProjectRole.OWNER
-                        || global == UserRole.ML_ENGINEER && permission == ProjectAccessService.Permission.WRITE && projectRole != ProjectRole.VIEWER
-                        || global == UserRole.REVIEWER && permission == ProjectAccessService.Permission.REVIEW && projectRole != ProjectRole.VIEWER;
+            var access = new ProjectAccessService(new JpaProjectDirectory(projects, memberships), current);
+            for (var permission : Permission.values()) {
+                boolean expected = global == UserRole.SUPERVISOR || permission == Permission.READ
+                        || global == UserRole.ML_ENGINEER && permission == Permission.MANAGE && projectRole == ProjectRole.OWNER
+                        || global == UserRole.ML_ENGINEER && permission == Permission.WRITE && projectRole != ProjectRole.VIEWER
+                        || global == UserRole.REVIEWER && permission == Permission.REVIEW && projectRole != ProjectRole.VIEWER;
                 if (expected) assertThatCode(() -> access.require(projectId,permission)).doesNotThrowAnyException();
                 else assertThatThrownBy(() -> access.require(projectId,permission)).isInstanceOf(AccessDeniedException.class);
             }

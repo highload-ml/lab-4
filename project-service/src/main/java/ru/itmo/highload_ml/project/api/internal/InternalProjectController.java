@@ -1,5 +1,6 @@
 package ru.itmo.highload_ml.project.api.internal;
 
+import ru.itmo.highload_ml.project.application.ProjectAccess.Permission;
 import java.util.UUID;
 
 import io.swagger.v3.oas.annotations.Hidden;
@@ -14,7 +15,6 @@ import org.springframework.web.bind.annotation.RestController;
 
 import ru.itmo.highload_ml.project.model.ProjectRole;
 import ru.itmo.highload_ml.project.service.InternalProjectService;
-import ru.itmo.highload_ml.project.service.ProjectAccessService;
 
 @Hidden
 @RestController
@@ -41,7 +41,7 @@ public class InternalProjectController {
     @GetMapping("/projects/{projectId}/access")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void access(@PathVariable UUID projectId,
-            @RequestParam ProjectAccessService.Permission permission) {
+            @RequestParam Permission permission) {
         service.checkAccess(projectId, permission);
     }
 

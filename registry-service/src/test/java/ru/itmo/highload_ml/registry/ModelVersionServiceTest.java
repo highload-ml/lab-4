@@ -9,7 +9,6 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.itmo.highload_ml.registry.exception.*;
 import ru.itmo.highload_ml.registry.model.ModelVersion;
-import ru.itmo.highload_ml.registry.messaging.RegistryOutbox;
 import ru.itmo.highload_ml.registry.repository.*;
 import ru.itmo.highload_ml.registry.service.ModelVersionService;
 import static org.mockito.Mockito.*;
@@ -20,10 +19,10 @@ import static org.assertj.core.api.Assertions.*;
 class ModelVersionServiceTest {
     @Mock ModelVersionRepository versions;
     @Mock RegistryCounterRepository counter;
-    @Mock RegistryOutbox outbox;
+    @Mock ru.itmo.highload_ml.registry.messaging.RegistryOutbox outbox;
     ModelVersionService service;
     UUID project = UUID.randomUUID(), artifact = UUID.randomUUID();
-    @BeforeEach void setup() { service = new ModelVersionService(versions, counter, outbox); }
+    @BeforeEach void setup() { service = new ModelVersionService(versions, new JpaVersionWrites(versions, counter), outbox); }
 
     @Test void duplicateDoesNotAllocateNumber() {
         when(versions.existsByArtifactId(artifact)).thenReturn(true);

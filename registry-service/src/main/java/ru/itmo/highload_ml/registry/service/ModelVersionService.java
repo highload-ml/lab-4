@@ -1,85 +1,76 @@
 package ru.itmo.highload_ml.registry.service;
 
-import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.time.Clock;
+import ru.itmo.highload_ml.registry.application.PromotionEvents;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import ru.itmo.highload_ml.registry.api.dto.ModelVersionResponse;
-import ru.itmo.highload_ml.registry.exception.*;
-import ru.itmo.highload_ml.registry.messaging.RegistryOutbox;
+import ru.itmo.highload_ml.registry.application.PromoteVersion;
+import ru.itmo.highload_ml.registry.application.RegisterVersion;
+import ru.itmo.highload_ml.registry.application.RegistryOperations.Version;
+import ru.itmo.highload_ml.registry.application.RegistryOperations.VersionPage;
+import ru.itmo.highload_ml.registry.application.RegistryOperations;
+import ru.itmo.highload_ml.registry.exception.ModelVersionNotFoundException;
 import ru.itmo.highload_ml.registry.model.ModelVersion;
 import ru.itmo.highload_ml.registry.model.ModelVersionState;
+import ru.itmo.highload_ml.registry.repository.JpaVersionWrites;
 import ru.itmo.highload_ml.registry.repository.ModelVersionRepository;
-import ru.itmo.highload_ml.registry.repository.RegistryCounterRepository;
 
 @Service
 @Transactional(readOnly = true)
-@RequiredArgsConstructor
-public class ModelVersionService {
+public class ModelVersionService implements RegistryOperations.Versions {
     private final ModelVersionRepository versions;
-    private final RegistryCounterRepository counter;
-    private final RegistryOutbox outbox;
+    private final JpaVersionWrites writes;
+    private final PromotionEvents events;
+    private final RegisterVersion registration;
+    private final PromoteVersion promotion = new PromoteVersion();
 
-    @Transactional
-    public ModelVersionResponse register(UUID projectId, UUID artifactId) {
-        if (versions.existsByArtifactId(artifactId)) {
-            throw new ModelArtifactAlreadyRegisteredException(artifactId);
-        }
-        long number = counter.allocate(projectId);
-        return response(versions.saveAndFlush(new ModelVersion(projectId, artifactId, number)));
+    public ModelVersionService(ModelVersionRepository versions, JpaVersionWrites writes, PromotionEvents events) {
+        this.events = events;
+        this.versions = versions;
+        this.writes = writes;
+        this.registration = new RegisterVersion(writes);
     }
 
-    public ModelVersionResponse getById(UUID projectId, UUID id) {
-        return response(versions.findByIdAndProjectId(id, projectId)
+    @Transactional
+    public Version register(UUID projectId, UUID artifactId) {
+        return registration.execute(projectId, artifactId);
+    }
+
+    public Version getById(UUID projectId, UUID id) {
+        return JpaVersionWrites.snapshot(versions.findByIdAndProjectId(id, projectId)
                 .orElseThrow(() -> new ModelVersionNotFoundException(id)));
     }
 
-    public Page<ModelVersionResponse> findAll(UUID projectId, Pageable pageable) {
-        return versions.findByProjectId(projectId, pageable).map(this::response);
+    public Page<Version> findAll(UUID projectId, Pageable pageable) {
+        return versions.findByProjectId(projectId, pageable).map(JpaVersionWrites::snapshot);
     }
 
-    public ModelVersionResponse getProduction(UUID projectId) {
-        return response(versions.findByProjectIdAndState(projectId, ModelVersionState.PRODUCTION)
+    public VersionPage findAll(UUID projectId, int page, int size) {
+        var versions = findAll(projectId, PageRequest.of(page, size, Sort.by("version").descending()));
+        return new VersionPage(versions.getContent(), versions.getTotalElements());
+    }
+
+    public Version getProduction(UUID projectId) {
+        return JpaVersionWrites.snapshot(versions.findByProjectIdAndState(projectId, ModelVersionState.PRODUCTION)
                 .orElseThrow(() -> new ModelVersionNotFoundException(projectId, "production")));
     }
 
     @Transactional
-    public ModelVersionResponse stage(UUID projectId, UUID id) {
-        ModelVersion version = locked(projectId, id);
+    public Version stage(UUID projectId, UUID id) {
+        ModelVersion version = writes.locked(projectId, id);
         version.stage();
         versions.flush();
-        return response(version);
+        return JpaVersionWrites.snapshot(version);
     }
 
     @Transactional
-    public ModelVersionResponse promote(UUID projectId, UUID id, UUID actorId) {
-        counter.lock(projectId);
-        ModelVersion target = locked(projectId, id);
-        if (target.getState() != ModelVersionState.STAGING) {
-            throw new InvalidModelVersionTransitionException(id, target.getState(), ModelVersionState.PRODUCTION);
-        }
-        versions.findByProjectIdAndState(projectId, ModelVersionState.PRODUCTION).ifPresent(current -> {
-            current.archive();
-
-            versions.flush();
-        });
-        Instant occurredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
-        target.promote(occurredAt);
-        versions.flush();
-        outbox.append(projectId, actorId, id, occurredAt);
-        return response(target);
-    }
-
-    private ModelVersion locked(UUID projectId, UUID id) {
-        return versions.findLockedByIdAndProjectId(id, projectId).orElseThrow(() -> new ModelVersionNotFoundException(id));
-    }
-
-    private ModelVersionResponse response(ModelVersion version) {
-        return new ModelVersionResponse(version.getId(), version.getProjectId(), version.getArtifactId(),
-                version.getVersion(), version.getState(), version.getCreatedAt(), version.getPromotedAt());
+    public Version promote(UUID projectId, UUID id, UUID recipientId) {
+        return JpaVersionWrites.snapshot(promotion.execute(writes, projectId, id, recipientId, events,
+                Clock.systemUTC()));
     }
 }

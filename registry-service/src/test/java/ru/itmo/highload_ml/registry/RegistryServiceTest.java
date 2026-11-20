@@ -8,6 +8,9 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import ru.itmo.highload_ml.registry.api.dto.RegisterModelVersionRequest;
+import ru.itmo.highload_ml.registry.application.RegistryOperations.Version;
+import ru.itmo.highload_ml.registry.model.ModelVersionState;
+import ru.itmo.highload_ml.registry.client.FeignRegistryDependencies;
 import ru.itmo.highload_ml.registry.client.ProjectClient;
 import ru.itmo.highload_ml.registry.client.TrackingClient;
 import ru.itmo.highload_ml.registry.exception.InvalidModelArtifactException;
@@ -23,11 +26,16 @@ class RegistryServiceTest {
     RegistryService service;
     UUID project = UUID.randomUUID(), artifact = UUID.randomUUID(), user = UUID.randomUUID(), experiment = UUID.randomUUID();
     RegisterModelVersionRequest request = new RegisterModelVersionRequest(artifact);
-    @BeforeEach void setup() { service = new RegistryService(projects, tracking, versions); }
+    @BeforeEach void setup() {
+        var dependencies = new FeignRegistryDependencies(projects, tracking);
+        service = new RegistryService(dependencies, versions);
+    }
 
     @Test void checksMembershipAndSourceBeforeDatabaseWrite() {
         when(tracking.artifact(artifact, ACTOR.getAuthorization())).thenReturn(new TrackingClient.ArtifactDetails(artifact, experiment, "MODEL", "COMPLETED"));
         when(projects.experiment(experiment, ACTOR.getAuthorization())).thenReturn(new ProjectClient.ExperimentDetails(experiment, project, false));
+        when(versions.register(project, artifact)).thenReturn(new Version(
+                UUID.randomUUID(), project, artifact, 1, ModelVersionState.NEW, null, null));
         service.register(project, request, ACTOR);
         var order = inOrder(projects, tracking, versions);
         order.verify(projects).checkAccess(project, "WRITE", ACTOR.getAuthorization());

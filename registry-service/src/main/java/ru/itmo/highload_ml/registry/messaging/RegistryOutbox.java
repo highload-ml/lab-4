@@ -12,7 +12,7 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 @RequiredArgsConstructor
-public class RegistryOutbox {
+public class RegistryOutbox implements ru.itmo.highload_ml.registry.application.PromotionEvents {
     private final JdbcClient db;
 
     public void append(UUID projectId, UUID actorId, UUID modelVersionId, Instant at) {

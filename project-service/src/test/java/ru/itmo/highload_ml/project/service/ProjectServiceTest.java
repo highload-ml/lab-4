@@ -4,7 +4,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
-import org.mockito.InjectMocks;
+import org.junit.jupiter.api.BeforeEach;
+import ru.itmo.highload_ml.project.repository.JpaProjectStore;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -64,8 +65,13 @@ class ProjectServiceTest {
     @Spy
     private ProjectMapper projectMapper = new ProjectMapper();
 
-    @InjectMocks
     private ProjectService projectService;
+
+    @BeforeEach
+    void configure() {
+        var store = new JpaProjectStore(projectRepository, membershipRepository, userRepository, experimentRepository);
+        projectService = new ProjectService(currentUser, projectRepository, projectMapper, store);
+    }
 
     @Test
     void createSavesProjectWithOwner() {
