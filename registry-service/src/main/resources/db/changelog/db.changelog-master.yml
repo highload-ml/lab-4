@@ -2,3 +2,6 @@ databaseChangeLog:
   - include:
       file: registry/101-create-model-versions.yml
       relativeToChangelogFile: true
+  - include:
+      file: registry/102-model-promoted-outbox.sql
+      relativeToChangelogFile: true

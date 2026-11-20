@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import ru.itmo.highload_ml.registry.api.dto.ModelVersionResponse;
 import ru.itmo.highload_ml.registry.exception.*;
+import ru.itmo.highload_ml.registry.messaging.RegistryOutbox;
 import ru.itmo.highload_ml.registry.model.ModelVersion;
 import ru.itmo.highload_ml.registry.model.ModelVersionState;
 import ru.itmo.highload_ml.registry.repository.ModelVersionRepository;
@@ -21,6 +22,7 @@ import ru.itmo.highload_ml.registry.repository.RegistryCounterRepository;
 public class ModelVersionService {
     private final ModelVersionRepository versions;
     private final RegistryCounterRepository counter;
+    private final RegistryOutbox outbox;
 
     @Transactional
     public ModelVersionResponse register(UUID projectId, UUID artifactId) {
@@ -54,7 +56,7 @@ public class ModelVersionService {
     }
 
     @Transactional
-    public ModelVersionResponse promote(UUID projectId, UUID id) {
+    public ModelVersionResponse promote(UUID projectId, UUID id, UUID actorId) {
         counter.lock(projectId);
         ModelVersion target = locked(projectId, id);
         if (target.getState() != ModelVersionState.STAGING) {
@@ -65,8 +67,10 @@ public class ModelVersionService {
 
             versions.flush();
         });
-        target.promote(Instant.now().truncatedTo(ChronoUnit.MICROS));
+        Instant occurredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
+        target.promote(occurredAt);
         versions.flush();
+        outbox.append(projectId, actorId, id, occurredAt);
         return response(target);
     }
 

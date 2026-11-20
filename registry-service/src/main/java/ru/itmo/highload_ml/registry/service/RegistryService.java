@@ -62,6 +62,6 @@ public class RegistryService {
     public ModelVersionResponse promote(UUID projectId, UUID id, Actor actor) {
         actor.require("REVIEWER");
         projects.checkAccess(projectId, "REVIEW", actor.getAuthorization());
-        return versions.promote(projectId, id);
+        return versions.promote(projectId, id, actor.getId());
     }
 }
